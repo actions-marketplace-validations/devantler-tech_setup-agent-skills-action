@@ -11,7 +11,7 @@ on:
 permissions: {}
 jobs:
   release:
-    uses: devantler-tech/.github/.github/workflows/create-release.yaml@1a0eb6f18b88a7816b91cbf692b8ad8ea9a08123 # v20.1.17
+    uses: devantler-tech/.github/.github/workflows/create-release.yaml@b4ff29fda61d656696313cbd5d4c1cda7af0864d # v23.14.1
     with:
       dry-run: ${{ inputs.dry-run || false }}
       disable-issue-side-effects: true
