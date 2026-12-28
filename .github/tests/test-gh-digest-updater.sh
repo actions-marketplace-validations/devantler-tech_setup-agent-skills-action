@@ -6,7 +6,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-fail() { echo "FAIL: $*" >&2; exit 1; }
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
 workflow="$root/.github/workflows/refresh-gh-digests.yaml"
 # shellcheck disable=SC2016 # GitHub expressions are literal contract values.
 admission='${{ github.repository == '\''devantler-tech/setup-agent-skills-action'\'' && github.ref == '\''refs/heads/main'\'' && github.workflow_ref == '\''devantler-tech/setup-agent-skills-action/.github/workflows/refresh-gh-digests.yaml@refs/heads/main'\'' && (github.event_name == '\''schedule'\'' || github.event_name == '\''workflow_dispatch'\'') }}'
@@ -17,15 +20,14 @@ check_boundary() {
     .permissions == {} and (.on | keys | sort) == ["schedule", "workflow_dispatch"] and
     .on.workflow_dispatch == null and .on.schedule == [{cron:"17 4 * * 1"}] and
     (.jobs | keys) == ["refresh"] and
-    ($job | keys | sort) == ["concurrency","environment","if","permissions","runs-on","steps","timeout-minutes"] and
-    $job.environment == "release" and
+    ($job | keys | sort) == ["concurrency","if","permissions","runs-on","steps","timeout-minutes"] and
     $job."runs-on" == "ubuntu-latest" and $job."timeout-minutes" == 10 and
-    $job.if == $admission and $job.permissions == {contents:"read"} and
+    $job.if == $admission and $job.permissions == {contents:"read","id-token":"write"} and
     $job.concurrency == {group:"refresh-gh-digests",queue:"max","cancel-in-progress":false} and
     ($steps | length) == 5 and all($steps[];
       (keys - ["name","id","if","uses","with","run"] | length) == 0) and
     ($steps[0] | del(.name)) == {
-      uses:"step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43",
+      uses:"step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab",
       with:{"egress-policy":"audit"}} and
     ([$steps[]|select(.id=="source")|{uses,with}] == [{
       uses:"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
@@ -35,12 +37,11 @@ check_boundary() {
     ([$steps|to_entries[]|select(.value.id=="prepare")|.key][0] <
      [$steps|to_entries[]|select(.value.id=="app-token")|.key][0]) and
     ([$steps[]|select(.id=="app-token")|{uses,if,with}] == [{
-      uses:"actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510",
+      uses:"octo-sts/action@f603d3be9d8dd9871a265776e625a27b00effe05",
       if:"${{ steps.prepare.outputs.changed == '\''true'\'' }}",
-      with:{"client-id":"${{ vars.RELEASE_APP_CLIENT_ID }}","private-key":"${{ secrets.RELEASE_APP_PRIVATE_KEY }}",
-        owner:"devantler-tech",repositories:"setup-agent-skills-action","permission-contents":"write","permission-pull-requests":"write"}}]) and
+      with:{domain:"sts.platform.devantler.tech",scope:"devantler-tech/setup-agent-skills-action",identity:"refresh-gh-digests"}}]) and
     ([$steps[]|select(.id=="pr")][0] as $pr |
-      $pr.uses == "peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1" and
+      $pr.uses == "peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03" and
       $pr.if == "${{ steps.prepare.outputs.changed == '\''true'\'' }}" and
       $pr.with."sign-commits" == true and $pr.with.draft == "always-true" and
       $pr.with."add-paths" == ".scripts/gh-release-digests.tsv" and
@@ -53,15 +54,23 @@ check_boundary() {
   ' >/dev/null
 }
 check_boundary "$workflow" || fail 'updater source/credential/PR boundary is unsafe'
-for mutation in environment legacy-key hardening-source admission token-scope persisted source signing draft ready-on-update paths write-token early-token tolerated fallback ambient-secret early-secret; do
+# The token comes from the GitHub token broker (devantler-tech/monorepo ADR 0020): its whole
+# authority is this repository trust policy, which must stay exactly the reviewed grant.
+yq -o=json '.' "$root/.github/chainguard/refresh-gh-digests.sts.yaml" | jq -e --arg repo setup-agent-skills-action '. == {
+  issuer:"https://token.actions.githubusercontent.com", subject:("repo:devantler-tech@178524219/" + $repo + "@1434995387:ref:refs/heads/main"),
+  claim_pattern:{repository_owner_id:"178524219",
+    job_workflow_ref:("devantler-tech/" + $repo + "/\\.github/workflows/refresh-gh-digests\\.yaml@refs/heads/main")},
+  permissions:{contents:"write",pull_requests:"write"}}' >/dev/null ||
+  fail 'the broker trust policy must grant only repository-scoped contents and pull requests write, naming no App'
+for mutation in environment retired-key hardening-source admission token-scope persisted source signing draft ready-on-update paths write-token early-token tolerated fallback ambient-secret early-secret; do
   cp "$workflow" "$work/mutated.yaml"
   # shellcheck disable=SC2016 # Literal GitHub expressions in boundary controls.
   case "$mutation" in
-    environment) yq -i 'del(.jobs.refresh.environment)' "$work/mutated.yaml" ;;
-    legacy-key) yq -i '(.jobs.refresh.steps[]|select(.id=="app-token")).with."private-key" = "${{ secrets.APP_PRIVATE_KEY }}"' "$work/mutated.yaml" ;;
+    environment) yq -i '.jobs.refresh.environment = "release"' "$work/mutated.yaml" ;;
+    retired-key) yq -i '(.jobs.refresh.steps[]|select(.id=="app-token")).with."private-key" = "${{ secrets.RELEASE_APP_PRIVATE_KEY }}"' "$work/mutated.yaml" ;;
     hardening-source) yq -i '.jobs.refresh.steps[0].uses = "step-security/harden-runner@main"' "$work/mutated.yaml" ;;
     admission) yq -i '.jobs.refresh.if = true' "$work/mutated.yaml" ;;
-    token-scope) yq -i '(.jobs.refresh.steps[]|select(.id=="app-token")).with.repositories = "ksail"' "$work/mutated.yaml" ;;
+    token-scope) yq -i '(.jobs.refresh.steps[]|select(.id=="app-token")).with.scope = "devantler-tech/ksail"' "$work/mutated.yaml" ;;
     persisted) yq -i '(.jobs.refresh.steps[]|select(.id=="source")).with."persist-credentials" = true' "$work/mutated.yaml" ;;
     source) yq -i '(.jobs.refresh.steps[]|select(.id=="source")).with.ref = "main"' "$work/mutated.yaml" ;;
     signing) yq -i '(.jobs.refresh.steps[]|select(.id=="pr")).with."sign-commits" = false' "$work/mutated.yaml" ;;
@@ -112,7 +121,10 @@ prepare() {
   (cd "$work/repo" && PATH="$work/bin:$PATH" GH_FIXTURE_VERSION="$gh_version" CHECKSUMS="$work/sums" DOWNLOAD_CALLS="$work/downloads" \
     GITHUB_OUTPUT="$work/output" bash .github/scripts/prepare-gh-digest-update.sh) >"$work/log" 2>&1
 }
-prepare || { cat "$work/log"; fail 'healthy preparation failed'; }
+prepare || {
+  cat "$work/log"
+  fail 'healthy preparation failed'
+}
 if ! grep -qx "version=$gh_version" "$work/output" || ! grep -qx changed=true "$work/output"; then
   fail 'wrong prepared version/outcome'
 fi
@@ -160,7 +172,8 @@ for corruption in version platform architecture digest fields duplicate; do
   : >"$work/output"
   if prepare; then fail "retained $corruption corruption authorized preparation"; fi
   grep -F 'Complete manifest validation failed' "$work/log" >/dev/null || {
-    cat "$work/log"; fail 'retained-row rejection did not reach manifest validation';
+    cat "$work/log"
+    fail 'retained-row rejection did not reach manifest validation'
   }
   [[ ! -s "$work/output" ]] || fail 'retained corruption produced eligibility outputs'
 done

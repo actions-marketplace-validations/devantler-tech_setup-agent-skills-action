@@ -20,7 +20,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -52,7 +52,7 @@ jobs:
               find .agents/skills -maxdepth 3 -type f || true
               exit 1
             fi
-            if ! grep -q '^    github-repo: https://github.com/github/awesome-copilot$' ".agents/skills/${skill}/SKILL.md"; then
+            if ! grep -Fxq '    github-repo: https://github.com/github/awesome-copilot' ".agents/skills/${skill}/SKILL.md"; then
               echo "::error::${skill} SKILL.md does not carry expected github-repo metadata"
               cat ".agents/skills/${skill}/SKILL.md"
               exit 1
@@ -65,7 +65,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -106,7 +106,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -135,7 +135,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -165,7 +165,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -200,6 +200,54 @@ jobs:
               exit 1
             fi
           done
+  test-setup-agent-skills-dir:
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: "\U0001F512 Harden Runner"
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: "\U0001F4D1 Checkout"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: "\U0001F9EA Run setup-agent-skills with a custom folder and two agents"
+        uses: $/
+        with:
+          agents: github-copilot claude-code
+          dir: review tools/skills
+          skills: |
+            github/awesome-copilot git-commit@8fbf6c4a798df51d1d1d8fd37a1aa7e94203109c
+      - name: "\U0001F9EA Run setup-agent-skills with a folder in the home directory"
+        uses: $/
+        with:
+          dir: |
+            ~/custom-skills
+          skills: |
+            github/awesome-copilot git-commit
+      - name: ✅ Verify the skill is in the custom folders and nowhere else
+        shell: bash
+        run: |
+          set -euo pipefail
+          for md in "review tools/skills/git-commit/SKILL.md" "${HOME}/custom-skills/git-commit/SKILL.md"; do
+            if [[ ! -f "$md" ]]; then
+              echo "::error::Expected $md to exist"
+              exit 1
+            fi
+          done
+          if ! grep -q '8fbf6c4a798df51d1d1d8fd37a1aa7e94203109c' "review tools/skills/git-commit/SKILL.md"; then
+            echo "::error::The skill in the custom folder does not reference the pinned commit"
+            exit 1
+          fi
+          for unwanted in .agents/skills/git-commit .claude/skills/git-commit "~"; do
+            if [[ -e "$unwanted" ]]; then
+              echo "::error::'dir' was set, so $unwanted should not exist"
+              exit 1
+            fi
+          done
   # ── .scripts/retry.sh (shared reliability helper) ──────────
   test-retry-script:
     timeout-minutes: 5
@@ -213,7 +261,7 @@ jobs:
     steps:
       - name: "\U0001F512 Harden Runner"
         if: runner.os == 'Linux'
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -311,7 +359,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -349,7 +397,7 @@ jobs:
           set +e
           out=$(unset REQUIRED; INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "REQUIRED"; then
+          if [ "$status" -eq 0 ] || ! grep -q "REQUIRED" <<<"$out"; then
             echo "::error::expected REQUIRED guard to fail; status=$status out=$out"; exit 1
           fi
           echo "✅ missing-REQUIRED: guarded as expected"
@@ -358,7 +406,7 @@ jobs:
           set +e
           out=$(unset INSTALL_NAMESPACE; REQUIRED=2.81.0 bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "INSTALL_NAMESPACE"; then
+          if [ "$status" -eq 0 ] || ! grep -q "INSTALL_NAMESPACE" <<<"$out"; then
             echo "::error::expected INSTALL_NAMESPACE guard to fail; status=$status out=$out"; exit 1
           fi
           echo "✅ missing-INSTALL_NAMESPACE: guarded as expected"
@@ -377,7 +425,7 @@ jobs:
 
           # 3. gh already supports skill and satisfies REQUIRED → fast-return, no install.
           out=$(PATH="$okbin:$PATH" REQUIRED=2.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1)
-          if ! printf '%s' "$out" | grep -q "already supports"; then
+          if ! grep -q "already supports" <<<"$out"; then
             echo "::error::expected fast-return 'already supports'; out=$out"; exit 1
           fi
           echo "✅ satisfied: fast-returns without installing"
@@ -396,7 +444,7 @@ jobs:
           set +e
           out=$(PATH="$badver:$PATH" REQUIRED=2.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "Could not determine"; then
+          if [ "$status" -eq 0 ] || ! grep -q "Could not determine" <<<"$out"; then
             echo "::error::expected version-parse error; status=$status out=$out"; exit 1
           fi
           echo "✅ unparseable-version: errored as expected"
@@ -424,7 +472,7 @@ jobs:
           set +e
           out=$(PATH="$win:$PATH" REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "only supported on Linux and macOS"; then
+          if [ "$status" -eq 0 ] || ! grep -q "only supported on Linux and macOS" <<<"$out"; then
             echo "::error::expected unsupported-platform error; status=$status out=$out"; exit 1
           fi
           echo "✅ unsupported-platform: errored before download"
@@ -440,7 +488,7 @@ jobs:
           set +e
           out=$(PATH="$badarch:$PATH" REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "Unsupported arch"; then
+          if [ "$status" -eq 0 ] || ! grep -q "Unsupported arch" <<<"$out"; then
             echo "::error::expected unsupported-arch error; status=$status out=$out"; exit 1
           fi
           echo "✅ unsupported-arch: errored before download"
@@ -471,7 +519,7 @@ jobs:
           set +e
           out=$(PATH="$oldskill:$PATH" REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || printf '%s' "$out" | grep -q "already supports" || ! printf '%s' "$out" | grep -q "Unsupported arch"; then
+          if [ "$status" -eq 0 ] || grep -q "already supports" <<<"$out" || ! grep -q "Unsupported arch" <<<"$out"; then
             echo "::error::expected too-old skill-capable gh to bypass fast-return and reach the arch check; status=$status out=$out"; exit 1
           fi
           echo "✅ stale-but-skill-capable: bypassed fast-return into install path"
@@ -519,7 +567,7 @@ jobs:
           out=$(PATH="$untrusted:$PATH" GH_MOCK_SCOPE_MARKER="$untrusted/scope" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "attestation verification failed"; then
+          if [ "$status" -eq 0 ] || ! grep -q "attestation verification failed" <<<"$out"; then
             echo "::error::expected substituted archive to be rejected; status=$status out=$out"; exit 1
           fi
           if [ -s "$untrusted/scope" ]; then
@@ -559,7 +607,7 @@ jobs:
           out=$(PATH="$wrongsum:$PATH" GH_MOCK_SCOPE_MARKER="$wrongsum/scope" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "does not match the digest published"; then
+          if [ "$status" -eq 0 ] || ! grep -q "does not match the digest published" <<<"$out"; then
             echo "::error::expected digest mismatch to be rejected even with a passing attestation; status=$status out=$out"; exit 1
           fi
           if [ -s "$wrongsum/scope" ]; then
@@ -608,7 +656,7 @@ jobs:
                 GH_MOCK_SCOPE_MARKER="$oldrelease/scope" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "is older than the requested"; then
+          if [ "$status" -eq 0 ] || ! grep -q "is older than the requested" <<<"$out"; then
             echo "::error::expected a downgraded release archive to be rejected; status=$status out=$out"; exit 1
           fi
           if [ -s "$oldrelease/scope" ]; then
@@ -702,10 +750,10 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "does not match the digest this repository pinned"; then
+          if [ "$status" -eq 0 ] || ! grep -q "does not match the digest this repository pinned" <<<"$out"; then
             echo "::error::expected a same-version substituted archive to be rejected by the pinned manifest; status=$status out=$out"; exit 1
           fi
-          if printf '%s' "$out" | grep -q "is older than the requested"; then
+          if grep -q "is older than the requested" <<<"$out"; then
             echo "::error::8e went vacuous: rejected by the version floor, not the manifest; out=$out"; exit 1
           fi
           if [ -s "$pinned/ghpath" ] || [ -e "$pinned/rt/t/bin/gh" ]; then
@@ -724,7 +772,7 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -ne 0 ] || ! printf '%s' "$out" | grep -q "against the reviewed digest pinned"; then
+          if [ "$status" -ne 0 ] || ! grep -q "against the reviewed digest pinned" <<<"$out"; then
             echo "::error::expected an archive matching the pinned digest to install cleanly; status=$status out=$out"; exit 1
           fi
           if [ ! -s "$pinned/ghpath" ] || [ ! -x "$pinned/rt/t/bin/gh" ]; then
@@ -743,7 +791,7 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -ne 0 ] || ! printf '%s' "$out" | grep -q "pins no digest for v999.0.0"; then
+          if [ "$status" -ne 0 ] || ! grep -q "pins no digest for v999.0.0" <<<"$out"; then
             echo "::error::expected an unpinned version to warn and install; status=$status out=$out"; exit 1
           fi
           echo "✅ unpinned-version: warns and falls through (additive, does not block consumers)"
@@ -758,7 +806,7 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "malformed sha256"; then
+          if [ "$status" -eq 0 ] || ! grep -q "malformed sha256" <<<"$out"; then
             echo "::error::expected a malformed manifest row to fail closed; status=$status out=$out"; exit 1
           fi
           if [ -s "$pinned/ghpath" ]; then
@@ -779,10 +827,10 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "malformed sha256"; then
+          if [ "$status" -eq 0 ] || ! grep -q "malformed sha256" <<<"$out"; then
             echo "::error::expected an EMPTY manifest digest to fail closed; status=$status out=$out"; exit 1
           fi
-          if printf '%s' "$out" | grep -q "pins no digest for v999.0.0"; then
+          if grep -q "pins no digest for v999.0.0" <<<"$out"; then
             echo "::error::8i went vacuous: empty digest took the no-row warning path, not the malformed path; out=$out"; exit 1
           fi
           if [ -s "$pinned/ghpath" ]; then
@@ -801,7 +849,7 @@ jobs:
                 GITHUB_PATH="$pinned/ghpath" RUNNER_TEMP="$pinned/rt" \
                 REQUIRED=999.0.0 INSTALL_NAMESPACE=t bash "$pinned/ensure-gh-skill.sh" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "malformed sha256"; then
+          if [ "$status" -eq 0 ] || ! grep -q "malformed sha256" <<<"$out"; then
             echo "::error::expected a TRUNCATED manifest row to fail closed; status=$status out=$out"; exit 1
           fi
           if [ -s "$pinned/ghpath" ]; then
@@ -841,7 +889,7 @@ jobs:
           set +e
           out=$(PATH="$nounzip" REQUIRED=999.0.0 INSTALL_NAMESPACE=t "$nounzip/bash" "$script" 2>&1); status=$?
           set -e
-          if [ "$status" -eq 0 ] || ! printf '%s' "$out" | grep -q "unzip is required"; then
+          if [ "$status" -eq 0 ] || ! grep -q "unzip is required" <<<"$out"; then
             echo "::error::expected unzip-missing guard to fire on the macOS zip path; status=$status out=$out"; exit 1
           fi
           echo "✅ macos-missing-unzip: guarded before download as expected"
@@ -905,8 +953,10 @@ jobs:
           gh skill --help
       - name: Check the reviewed digest updater boundary
         run: bash .github/tests/test-gh-digest-updater.sh
-      - name: Verify protected release credentials
-        run: bash .github/tests/test-protected-release.sh
+      - name: Verify release credentials
+        run: bash .github/tests/test-release-credentials.sh
+      - name: Verify stale issue dispatch modes
+        run: bash .github/tests/test-stale-issues-dispatch.sh
   # ── .scripts/gh-skill-install.sh (shared idempotent install helper) ─
   test-gh-skill-install-script:
     timeout-minutes: 5
@@ -915,7 +965,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -936,7 +986,7 @@ jobs:
       contents: read
     steps:
       - name: "\U0001F512 Harden Runner"
-        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
       - name: "\U0001F4D1 Checkout"
@@ -949,16 +999,25 @@ jobs:
           bash .github/tests/agent-skills-retry-env.sh
           bash .github/tests/agent-skills-rate-limit-cooldown.sh
           bash .github/tests/agent-skills-rate-limit-cooldown-ablation.sh
+          bash .github/tests/same-name-skills.sh
+  lint:
+    uses: devantler-tech/.github/.github/workflows/validate-megalinter.yaml@2b9c0ed7b7cf71bed1090b3902d317caed8524c0 # v28.3.2
+    permissions:
+      contents: read
+    with:
+      download-in-parallel: true # grype is the slowest check here, so the scan ends sooner
   ci-required-checks:
     name: CI - Required Checks
     if: ${{ always() }}
     needs:
+      - lint
       # ── setup-agent-skills ────────────────────────────────────
       - test-setup-agent-skills-inline
       - test-setup-agent-skills-pinned
       - test-setup-agent-skills-missing-input
       - test-setup-agent-skills-malformed-line
       - test-setup-agent-skills-multi-agent
+      - test-setup-agent-skills-dir
       # ── .scripts/retry.sh (shared reliability helper) ──────────
       - test-retry-script
       # ── .scripts/ensure-gh-skill.sh (shared gh-skill bootstrap) ─
@@ -971,8 +1030,8 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Require every behavior check
+      - name: Require lint and behavior checks
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
         shell: bash
-        run: jq -e 'all(.[]; .result == "success")' <<< "$JOB_RESULTS"
+        run: jq -e 'has("lint") and all(.[]; .result == "success")' <<< "$JOB_RESULTS"

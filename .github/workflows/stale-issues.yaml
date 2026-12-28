@@ -3,15 +3,14 @@ name: 🗂️ Stale Issue Triage
 
 on:
   pull_request:
-    paths: [.github/workflows/stale-issues.yaml]
+    paths:
+      [
+        .github/workflows/stale-issues.yaml,
+        .github/workflows/stale-issues-apply.yaml,
+      ]
   schedule:
     - cron: "33 5 * * *"
   workflow_dispatch:
-    inputs:
-      dry-run:
-        description: Preview without changing issues or saved progress.
-        type: boolean
-        default: true
 
 permissions: {}
 
@@ -23,9 +22,9 @@ jobs:
   triage:
     # Keep portfolio automation disabled in external template copies.
     if: ${{ github.repository_owner == 'devantler-tech' }}
-    uses: devantler-tech/.github/.github/workflows/triage-stale-issues.yaml@1a0eb6f18b88a7816b91cbf692b8ad8ea9a08123 # v20.1.17
+    uses: devantler-tech/.github/.github/workflows/triage-stale-issues.yaml@c1b899d8d7169adb849e3765f2722b7f19fec533 # v26.21.23
     permissions:
       issues: write
       actions: write
     with:
-      dry-run: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+      dry-run: ${{ github.event_name != 'schedule' }}
